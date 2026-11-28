@@ -222,6 +222,7 @@ def main():
         print("6. Student Performance Report")
         print("7. Class Report")
         print("8. Exit")
+        print("9. Search Country Information")
 
         choice = input("Choose an option: ")
 
@@ -315,6 +316,9 @@ def main():
             elif choice == "8":
                 manager.save()
                 print("Records saved. Goodbye!")
+                elif choice == "9":
+    country = input("Enter country name: ")
+    CountryAPI.search_country(country)
                 break
 
             else:
@@ -329,3 +333,98 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
+# Country API Integration
+
+import urllib.request
+import urllib.parse
+import urllib.error
+import json
+
+
+class CountryAPI:
+
+    BASE_URL = "https://restcountries.com/v3.1/name/"
+
+    @staticmethod
+    def search_country(country_name):
+
+        if not country_name.strip():
+            print("Country name cannot be empty.")
+            return
+
+        url = (
+            CountryAPI.BASE_URL
+            + urllib.parse.quote(country_name.strip())
+            + "?fields=name,capital,population,region,currencies"
+        )
+
+        try:
+            request = urllib.request.Request(
+                url,
+                headers={"User-Agent": "StudentManagementSystem/1.0"}
+            )
+
+            with urllib.request.urlopen(request, timeout=10) as response:
+                data = json.loads(response.read().decode("utf-8"))
+
+            if not isinstance(data, list) or not data:
+                print("No matching country found.")
+                return
+
+            country = data[0]
+
+            if not isinstance(country, dict):
+                print("Invalid API response.")
+                return
+
+            name = country.get("name", {}).get("common", "N/A")
+            capital = country.get("capital", ["N/A"])
+            population = country.get("population", "N/A")
+            region = country.get("region", "N/A")
+            currencies = country.get("currencies", {})
+
+            if isinstance(capital, list):
+                capital = ", ".join(capital) if capital else "N/A"
+
+            if isinstance(population, int):
+                population = f"{population:,}"
+
+            currency_list = []
+
+            if isinstance(currencies, dict):
+                for code, details in currencies.items():
+                    if isinstance(details, dict):
+                        currency_list.append(code)
+
+            currency = ", ".join(currency_list) if currency_list else "N/A"
+
+            print("\n====== COUNTRY INFORMATION ======")
+            print("Name:", name)
+            print("Capital:", capital)
+            print("Population:", population)
+            print("Region:", region)
+            print("Currency:", currency)
+            print("=================================")
+
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                print("No matching country found.")
+            else:
+                print("API unavailable. HTTP Error:", error.code)
+
+        except urllib.error.URLError:
+            print("Network error. Check your internet connection.")
+
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            print("Invalid API response.")
+
+        except (KeyError, AttributeError, TypeError):
+            print("Unexpected API data format.")
+
+        except TimeoutError:
+            print("API request timed out.")
+
+        except Exception as error:
+            print("Unexpected error:", error)
+
